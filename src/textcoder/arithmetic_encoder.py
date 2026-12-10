@@ -71,7 +71,7 @@ class ArithmeticEncoder:
                 self.next_free_end *= 2
                 self.free_end_even = self.free_end_even * 2 + 1
         else:
-            while self.next_free_end - self.low > self.range:
+            while self.next_free_end - self.low >= self.range:
                 self.free_end_even //= 2
                 self.next_free_end = (
                     (self.low + self.free_end_even) & ~self.free_end_even

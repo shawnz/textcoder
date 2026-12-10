@@ -109,7 +109,7 @@ class ArithmeticDecoder:
                 self.free_end_even = self.free_end_even * 2 + 1
                 self.value_shift -= 1
         else:
-            while self.next_free_end - self.low > self.range:
+            while self.next_free_end - self.low >= self.range:
                 self.free_end_even //= 2
                 self.next_free_end = (
                     (self.low + self.free_end_even) & ~self.free_end_even
