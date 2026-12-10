@@ -1,5 +1,4 @@
 import argparse
-import gc
 import getpass
 import io
 import logging
@@ -85,7 +84,6 @@ def main():
         if args.validate:
             _logger.info("validation starting")
             try:
-                gc.collect()
                 with io.BytesIO() as validation_stream:
                     coder.encode(stegotext, validation_stream)
                     validation_bytes = validation_stream.getvalue()

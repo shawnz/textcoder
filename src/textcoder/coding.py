@@ -1,10 +1,12 @@
 import io
 import logging
+from functools import cached_property
 
 from transformers import (
     AutoModelForCausalLM,
     AutoTokenizer,
     BatchEncoding,
+    PreTrainedModel,
     PreTrainedTokenizerBase,
 )
 
@@ -52,19 +54,26 @@ class LLMArithmeticCoder:
         self._accelerated = accelerated
         self._block_size = block_size
 
-    def _get_tokenizer_and_arithmetic_model(self):
+    @cached_property
+    def _tokenizer(self) -> PreTrainedTokenizerBase:
         tokenizer = AutoTokenizer.from_pretrained(_HF_MODEL_NAME)
         assert tokenizer is not None
+        return tokenizer
+
+    @cached_property
+    def _hf_model(self) -> PreTrainedModel:
         hf_model_options = {"device_map": "auto"} if self._accelerated else {}
-        hf_model = AutoModelForCausalLM.from_pretrained(
+        return AutoModelForCausalLM.from_pretrained(
             _HF_MODEL_NAME, dtype="auto", **hf_model_options
         )
+
+    def _get_tokenizer_and_arithmetic_model(self):
         arithmetic_model = LLMArithmeticModel(
-            hf_model,
-            _get_initial_input(tokenizer).to(hf_model.device),
-            list(tokenizer.added_tokens_decoder.keys()),
+            self._hf_model,
+            _get_initial_input(self._tokenizer).to(self._hf_model.device),
+            list(self._tokenizer.added_tokens_decoder.keys()),
         )
-        return tokenizer, arithmetic_model
+        return self._tokenizer, arithmetic_model
 
     def encode(
         self,
