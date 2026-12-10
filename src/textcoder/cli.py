@@ -28,13 +28,15 @@ def main():
     parser.add_argument(
         "-n",
         "--no-validate",
-        action="store_true",
+        action="store_false",
+        dest="validate",
         help="disable validation of encoded message",
     )
     parser.add_argument(
-        "-a",
-        "--no-acceleration",
-        action="store_true",
+        "-c",
+        "--cpu",
+        action="store_false",
+        dest="accelerated",
         help="disable hardware acceleration",
     )
     parser.add_argument(
@@ -50,7 +52,7 @@ def main():
         help="verbose mode",
     )
     args = parser.parse_args()
-    if args.decode and args.no_validate:
+    if args.decode and not args.validate:
         parser.error("validation is only supported when encoding, not decoding")
     if args.verbose:
         logging.basicConfig(
@@ -62,7 +64,7 @@ def main():
     ).encode()
     os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
     torch.use_deterministic_algorithms(True)
-    coder = LLMArithmeticCoder(accelerated=not args.no_acceleration)
+    coder = LLMArithmeticCoder(accelerated=args.accelerated)
     if not args.decode:
         _logger.info("encoding starting")
         try:
@@ -80,7 +82,7 @@ def main():
         except Exception:
             _logger.error("unable to encrypt message", exc_info=args.verbose)
             return
-        if not args.no_validate:
+        if args.validate:
             _logger.info("validation starting")
             try:
                 gc.collect()
