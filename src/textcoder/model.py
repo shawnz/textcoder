@@ -5,6 +5,8 @@ from typing import Any
 import torch
 import transformers
 
+from textcoder.canonical import CanonicalSequence
+
 _TARGET_PROB_ONE = 32768
 _TOP_K = 100
 
@@ -30,10 +32,12 @@ class LLMArithmeticModel:
         hf_model: transformers.PreTrainedModel,
         initial_input: Mapping[str, Any],
         special_token_ids: list[int],
+        sequence: CanonicalSequence,
     ):
         self._model = hf_model
         self._input = initial_input
         self._special_token_ids = special_token_ids
+        self._sequence = sequence
         self._logits = hf_model(**initial_input).logits[0, -1]
         self._probs_dirty = True
         self._sorted_tok_ids_dirty = True
@@ -62,12 +66,19 @@ class LLMArithmeticModel:
         sorted_logits, sorted_tok_ids = torch.sort(
             filtered_logits, descending=True, stable=True
         )
-        decimal_probs = torch.softmax(sorted_logits[:_TOP_K], dim=0)
+        top_k_tok_ids = sorted_tok_ids[:_TOP_K]
+
+        # filter out tokens that would make the tokenizer parse the text
+        # differently than it was generated
+        allowed = torch.tensor([self._sequence.allows(int(t)) for t in top_k_tok_ids])
+        if not allowed.any():
+            raise ValueError("no token can continue the text")
+        decimal_probs = torch.softmax(sorted_logits[:_TOP_K][allowed], dim=0)
 
         # fit probabilities into exactly _TARGET_PROB_ONE integer buckets
         int_weights = torch.round(decimal_probs * 2**40).long()
         self._probs = torch.cumsum(_allocate(int_weights, _TARGET_PROB_ONE), dim=0)
-        self._prob_tok_ids = sorted_tok_ids[:_TOP_K]
+        self._prob_tok_ids = top_k_tok_ids[allowed]
         self._probs_dirty = False
 
     def _recompute_sorted_tok_ids(self):
@@ -80,7 +91,11 @@ class LLMArithmeticModel:
         )
         self._sorted_tok_ids_dirty = False
 
+    def can_end(self) -> bool:
+        return self._sequence.can_end()
+
     def update(self, token_id: int):
+        self._sequence.append(token_id)
         self._input = self._append_input_dict(self._input, token_id)
         self._logits = self._model(**self._input).logits[0, -1]
         self._probs_dirty = True

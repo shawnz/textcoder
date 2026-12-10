@@ -12,6 +12,7 @@ from transformers import (
 
 from textcoder.arithmetic_decoder import ArithmeticDecoder
 from textcoder.arithmetic_encoder import ArithmeticEncoder
+from textcoder.canonical import CanonicalSequence
 from textcoder.foio import FOBitInputStream, FOBitOutputStream
 from textcoder.model import LLMArithmeticModel
 
@@ -72,6 +73,7 @@ class LLMArithmeticCoder:
             self._hf_model,
             _get_initial_input(self._tokenizer).to(self._hf_model.device),
             list(self._tokenizer.added_tokens_decoder.keys()),
+            CanonicalSequence(self._tokenizer),
         )
         return self._tokenizer, arithmetic_model
 
@@ -103,7 +105,7 @@ class LLMArithmeticCoder:
                 _logger.info(f"encoded ids so far: {tokens_so_far}")
                 encoded_str_so_far = tokenizer.decode(tokens_so_far)
                 _logger.info(f"encoded str so far: {repr(encoded_str_so_far)}")
-            encoder.encode(arithmetic_model, input_token, True)
+            encoder.encode(arithmetic_model, input_token, arithmetic_model.can_end())
             arithmetic_model.update(input_token)
 
         encoder.end()
@@ -126,7 +128,7 @@ class LLMArithmeticCoder:
                     f"decoding token {i + 1} (at byte {bytes_decoded} of "
                     f"{total_bytes}) ({percent_completed:.2f}% completed)"
                 )
-            sym = decoder.decode(arithmetic_model, True)
+            sym = decoder.decode(arithmetic_model, arithmetic_model.can_end())
             _logger.info(f"token id: {sym}")
             if sym < 0:
                 break
