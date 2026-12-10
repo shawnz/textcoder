@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 import torch
@@ -15,7 +16,7 @@ class LLMArithmeticModel:
     def __init__(
         self,
         hf_model: transformers.PreTrainedModel,
-        initial_input: dict[str, Any],
+        initial_input: Mapping[str, Any],
         special_token_ids: list[int],
     ):
         self._model = hf_model
@@ -32,7 +33,7 @@ class LLMArithmeticModel:
 
     @classmethod
     def _append_input_dict(
-        cls, input_dict: dict[str, Any], token_id: int
+        cls, input_dict: Mapping[str, Any], token_id: int
     ) -> dict[str, Any]:
         return {
             "input_ids": cls._append_tensor(input_dict["input_ids"], token_id),
@@ -104,21 +105,21 @@ class LLMArithmeticModel:
             # differently than how we encoded it.
             raise ValueError(f"token id {token_id} not permitted at this time")
         idx = self._sorted_tok_id_indices[sorted_idx]
-        low = self._probs[idx - 1].item() if idx > 0 else 0
-        high = self._probs[idx].item()
+        low = int(self._probs[idx - 1].item()) if idx > 0 else 0
+        high = int(self._probs[idx].item())
         _logger.info(f"token id {token_id} has probability range [{low}, {high})")
-        return low, high  # type: ignore
+        return low, high
 
     def get_symbol(self, p: int) -> tuple[int, int, int]:
         _logger.info(f"querying token and probability range for probability {p}")
         if self._probs_dirty:
             self._recompute_probs()
         idx = torch.searchsorted(self._probs, p + 1)
-        token_id = self._prob_tok_ids[idx].item()
-        low = self._probs[idx - 1].item() if idx > 0 else 0
-        high = self._probs[idx].item()
+        token_id = int(self._prob_tok_ids[idx].item())
+        low = int(self._probs[idx - 1].item()) if idx > 0 else 0
+        high = int(self._probs[idx].item())
         _logger.info(f"token id {token_id} has probability range [{low}, {high})")
-        return token_id, low, high  # type: ignore
+        return token_id, low, high
 
     def prob_one(self) -> int:
         return _TARGET_PROB_ONE

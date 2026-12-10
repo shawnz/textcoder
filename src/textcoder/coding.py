@@ -1,7 +1,7 @@
 import io
 import logging
 
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoModelForCausalLM, AutoTokenizer, BatchEncoding
 
 from textcoder.arithmetic_decoder import ArithmeticDecoder
 from textcoder.arithmetic_encoder import ArithmeticEncoder
@@ -33,6 +33,7 @@ class LLMArithmeticCoder:
 
     def _get_tokenizer_and_arithmetic_model(self):
         tokenizer = AutoTokenizer.from_pretrained(_HF_MODEL_NAME)
+        assert tokenizer is not None
         hf_model_options = {"device_map": "auto"} if self._accelerated else {}
         hf_model = AutoModelForCausalLM.from_pretrained(
             _HF_MODEL_NAME, dtype="auto", **hf_model_options
@@ -46,10 +47,11 @@ class LLMArithmeticCoder:
             add_generation_prompt=True,
             return_tensors="pt",
             return_dict=True,
-        ).to(hf_model.device)  # type: ignore
+        )
+        assert isinstance(initial_input, BatchEncoding)
         arithmetic_model = LLMArithmeticModel(
             hf_model,
-            initial_input,  # type: ignore
+            initial_input.to(hf_model.device),
             list(tokenizer.added_tokens_decoder.keys()),
         )
         return tokenizer, arithmetic_model

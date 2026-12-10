@@ -6,7 +6,7 @@ import logging
 import os
 import sys
 
-import cryptography
+import cryptography.exceptions
 import torch
 
 from textcoder.coding import LLMArithmeticCoder
