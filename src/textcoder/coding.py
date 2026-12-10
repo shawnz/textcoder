@@ -35,7 +35,7 @@ class LLMArithmeticCoder:
         tokenizer = AutoTokenizer.from_pretrained(_HF_MODEL_NAME)
         hf_model_options = {"device_map": "auto"} if self._accelerated else {}
         hf_model = AutoModelForCausalLM.from_pretrained(
-            _HF_MODEL_NAME, torch_dtype="auto", **hf_model_options
+            _HF_MODEL_NAME, dtype="auto", **hf_model_options
         )
         chat_template = (
             _DEFAULT_CHAT_TEMPLATE if tokenizer.chat_template is None else None

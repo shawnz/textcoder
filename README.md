@@ -21,37 +21,37 @@ hello, world!
 
 ## Running the Project
 
-Textcoder is packaged using [Poetry](https://python-poetry.org/). To run the project, Poetry must be installed. After installing Poetry, clone the repository and execute the `poetry install` command:
+Textcoder is packaged using [uv](https://docs.astral.sh/uv/). To run the project, uv must be installed. After installing uv, clone the repository and execute the `uv sync` command:
 
 ```bash
 git clone https://github.com/shawnz/textcoder.git
 cd textcoder
-poetry install
+uv sync
 ```
 
-Additionally, Textcoder makes use of the [Llama 3.2 1B Instruct](https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct) language model. The use of this model requires approval of the Llama 3.2 community license agreement. After approving the license, install the [Hugging Face Hub command line interface](https://huggingface.co/docs/huggingface_hub/main/en/guides/cli) and log in to your Hugging Face account:
+Additionally, Textcoder makes use of the [Llama 3.2 1B Instruct](https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct) language model. The use of this model requires approval of the Llama 3.2 community license agreement. After approving the license, log in to your Hugging Face account using the `hf` command line interface:
 
 ```bash
-huggingface-cli login
+uv run hf auth login
 ```
 
 **WARNING**: The Llama 3.2 family of language models does not allow use of the model with the intent of representing the output as being human-generated. This might limit the situations in which you are allowed to use Textcoder. See [this issue](https://github.com/shawnz/textcoder/issues/1) for details.
 
-Finally, you can now run Textcoder using the `textcoder` command. To encode a message, run:
+Finally, you can now run Textcoder using the `uv run textcoder` command. To encode a message, run:
 
 ```bash
-echo '<message>' | poetry run textcoder -p '<password>' > encoded.txt
+echo '<message>' | uv run textcoder -p '<password>' > encoded.txt
 ```
 
 To decode a message, run:
 
 ```bash
-cat encoded.txt | poetry run textcoder -d -p '<password>'
+cat encoded.txt | uv run textcoder -d -p '<password>'
 ```
 
 ## Known Issues
 
-### Conflicting Tokenizations 
+### Conflicting Tokenizations
 
 The Llama tokenizer used in this project sometimes permits multiple possible tokenizations for a given string. As a result, it is sometimes the case that the arithmetic coder produces a series of tokens which don't match the canonical tokenization for that string exactly. In these cases, decoding will fail and you may need to try to run the encoding process again.
 
