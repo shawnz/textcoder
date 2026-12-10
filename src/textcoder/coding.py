@@ -57,7 +57,9 @@ class LLMArithmeticCoder:
 
     @cached_property
     def _tokenizer(self) -> PreTrainedTokenizerBase:
-        tokenizer = AutoTokenizer.from_pretrained(_HF_MODEL_NAME)
+        tokenizer = AutoTokenizer.from_pretrained(
+            _HF_MODEL_NAME, clean_up_tokenization_spaces=False
+        )
         assert tokenizer is not None
         return tokenizer
 
