@@ -12,6 +12,18 @@ _TOP_K = 100
 _logger = logging.getLogger(__name__)
 
 
+def _allocate(weights: torch.Tensor, total: int) -> torch.Tensor:
+    """Takes non-negative int64 weights and returns int64 frequencies that sum
+    to exactly total, with at least 1 each, by the largest remainder method."""
+    shares = weights * (total - len(weights))
+    freqs = 1 + shares // weights.sum()
+    remainders = shares % weights.sum()
+    # ties go to the earlier weight
+    _, order = torch.sort(remainders, descending=True, stable=True)
+    freqs[order[: total - int(freqs.sum())]] += 1
+    return freqs
+
+
 class LLMArithmeticModel:
     def __init__(
         self,
@@ -42,34 +54,20 @@ class LLMArithmeticModel:
 
     def _recompute_probs(self):
         # filter out special tokens
-        filtered_logits = self._logits
+        filtered_logits = self._logits.cpu().float()
         filtered_logits[self._special_token_ids] = float("-inf")
 
-        # convert logits to probabilities with softmax, sort probabilities to
-        # allow for efficient searching, and optionally apply top K sampling
-        if _TOP_K == 0:
-            sorted_decimal_probs, sorted_decimal_prob_indices = torch.sort(
-                torch.softmax(filtered_logits, dim=0), descending=True
-            )
-        else:
-            topk_logits, topk_logit_indices = torch.topk(filtered_logits, _TOP_K)
-            sorted_decimal_probs, sorted_decimal_prob_indices = (
-                torch.softmax(topk_logits, dim=0),
-                topk_logit_indices,
-            )
+        # sort logits to allow for efficient searching and apply top K
+        # sampling, with a stable sort so tied logits always give one order
+        sorted_logits, sorted_tok_ids = torch.sort(
+            filtered_logits, descending=True, stable=True
+        )
+        decimal_probs = torch.softmax(sorted_logits[:_TOP_K], dim=0)
 
-        # fit probabilities into _TARGET_PROB_ONE integer buckets with the
-        # following approach:
-        #
-        # 1. multiply probabilities by _TARGET_PROB_ONE
-        # 2. round up result and cast to integer
-        # 3. calculate cumulative sum and truncate once _TARGET_PROB_ONE is
-        #    exceeded
-        scaled_int_probs = torch.ceil(sorted_decimal_probs * _TARGET_PROB_ONE).int()
-        cumsum_probs = torch.cumsum(scaled_int_probs, dim=0)
-        truncation_point = torch.searchsorted(cumsum_probs, _TARGET_PROB_ONE)
-        self._probs = cumsum_probs[: truncation_point + 1]
-        self._prob_tok_ids = sorted_decimal_prob_indices[: truncation_point + 1]
+        # fit probabilities into exactly _TARGET_PROB_ONE integer buckets
+        int_weights = torch.round(decimal_probs * 2**40).long()
+        self._probs = torch.cumsum(_allocate(int_weights, _TARGET_PROB_ONE), dim=0)
+        self._prob_tok_ids = sorted_tok_ids[:_TOP_K]
         self._probs_dirty = False
 
     def _recompute_sorted_tok_ids(self):
