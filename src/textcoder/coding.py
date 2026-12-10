@@ -1,7 +1,12 @@
 import io
 import logging
 
-from transformers import AutoModelForCausalLM, AutoTokenizer, BatchEncoding
+from transformers import (
+    AutoModelForCausalLM,
+    AutoTokenizer,
+    BatchEncoding,
+    PreTrainedTokenizerBase,
+)
 
 from textcoder.arithmetic_decoder import ArithmeticDecoder
 from textcoder.arithmetic_encoder import ArithmeticEncoder
@@ -21,9 +26,25 @@ _DEFAULT_CHAT_TEMPLATE = (
     "{% if not loop.last %} {% endif %}"
     "{% endfor %}"
 )
+# a date in the prompt must not depend on when the message is encoded
+_PROMPT_DATE = "26 Jul 2024"
 
 
 _logger = logging.getLogger(__name__)
+
+
+def _get_initial_input(tokenizer: PreTrainedTokenizerBase) -> BatchEncoding:
+    chat_template = _DEFAULT_CHAT_TEMPLATE if tokenizer.chat_template is None else None
+    initial_input = tokenizer.apply_chat_template(
+        _INITIAL_CONVERSATION,
+        chat_template=chat_template,
+        add_generation_prompt=True,
+        return_tensors="pt",
+        return_dict=True,
+        date_string=_PROMPT_DATE,
+    )
+    assert isinstance(initial_input, BatchEncoding)
+    return initial_input
 
 
 class LLMArithmeticCoder:
@@ -38,20 +59,9 @@ class LLMArithmeticCoder:
         hf_model = AutoModelForCausalLM.from_pretrained(
             _HF_MODEL_NAME, dtype="auto", **hf_model_options
         )
-        chat_template = (
-            _DEFAULT_CHAT_TEMPLATE if tokenizer.chat_template is None else None
-        )
-        initial_input = tokenizer.apply_chat_template(
-            _INITIAL_CONVERSATION,
-            chat_template=chat_template,
-            add_generation_prompt=True,
-            return_tensors="pt",
-            return_dict=True,
-        )
-        assert isinstance(initial_input, BatchEncoding)
         arithmetic_model = LLMArithmeticModel(
             hf_model,
-            initial_input.to(hf_model.device),
+            _get_initial_input(tokenizer).to(hf_model.device),
             list(tokenizer.added_tokens_decoder.keys()),
         )
         return tokenizer, arithmetic_model
