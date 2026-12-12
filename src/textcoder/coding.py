@@ -2,6 +2,7 @@ import io
 import logging
 from functools import cached_property
 
+import torch
 from transformers import (
     AutoModelForCausalLM,
     AutoTokenizer,
@@ -65,10 +66,12 @@ class LLMArithmeticCoder:
 
     @cached_property
     def _hf_model(self) -> PreTrainedModel:
-        hf_model_options = {"device_map": "auto"} if self._accelerated else {}
-        return AutoModelForCausalLM.from_pretrained(
-            _HF_MODEL_NAME, dtype="auto", **hf_model_options
-        )
+        hf_model = AutoModelForCausalLM.from_pretrained(_HF_MODEL_NAME, dtype="auto")
+        if self._accelerated and (
+            device := torch.accelerator.current_accelerator(check_available=True)
+        ):
+            hf_model.to(device)
+        return hf_model
 
     def _get_tokenizer_and_arithmetic_model(self):
         arithmetic_model = LLMArithmeticModel(

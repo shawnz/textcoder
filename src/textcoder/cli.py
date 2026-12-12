@@ -75,7 +75,13 @@ def main():
                 stegotext = coder.decode(input_stream)
         except torch.OutOfMemoryError:
             _logger.error(
-                "ran out of memory while encrypting message", exc_info=args.verbose
+                "ran out of memory while encrypting message"
+                + (
+                    ". consider trying again with -c (--cpu)."
+                    if args.accelerated
+                    else ""
+                ),
+                exc_info=args.verbose,
             )
             return
         except Exception:
@@ -93,7 +99,12 @@ def main():
                 decrypt(password, validation_bytes)
             except torch.OutOfMemoryError:
                 _logger.error(
-                    "ran out of memory while validating encrypted message",
+                    "ran out of memory while validating encrypted message"
+                    + (
+                        ". consider trying again with -c (--cpu)."
+                        if args.accelerated
+                        else ""
+                    ),
                     exc_info=args.verbose,
                 )
                 return
@@ -124,7 +135,13 @@ def main():
             sys.stdout.buffer.write(plaintext)
         except torch.OutOfMemoryError:
             _logger.error(
-                "ran out of memory while decrypting message", exc_info=args.verbose
+                "ran out of memory while decrypting message"
+                + (
+                    ". consider trying again with -c (--cpu)."
+                    if args.accelerated
+                    else ""
+                ),
+                exc_info=args.verbose,
             )
             return
         except (TypeError, ValueError, cryptography.exceptions.InvalidTag):
