@@ -55,7 +55,7 @@ cat encoded.txt | uv run textcoder -d -p '<password>'
 
 The Llama tokenizer used in this project sometimes permits multiple possible tokenizations for a given string. As a result, it is sometimes the case that the arithmetic coder produces a series of tokens which don't match the canonical tokenization for that string exactly. In these cases, decoding will fail and you may need to try to run the encoding process again.
 
-To mitigate this, the encoder will try decoding the output before returning it. This validation step requires extra time and memory usage. To skip validation, use the `-n` (`--no-validate`) parameter.
+To mitigate this, an algorithm suggested by [akoboldfrying on Hacker News](https://news.ycombinator.com/item?id=46597555) is used in which we refuse to pick any tokens that could lead to conflicting tokenizations. Additionally, the encoder will try decoding the output before returning it. This validation step requires extra time and memory usage. To skip validation, use the `-n` (`--no-validate`) parameter.
 
 ### Non-Deterministic Behaviour
 
