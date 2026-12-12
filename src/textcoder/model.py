@@ -1,3 +1,5 @@
+import bisect
+import itertools
 import logging
 from collections.abc import Mapping
 from typing import Any
@@ -35,81 +37,76 @@ class LLMArithmeticModel:
         sequence: CanonicalSequence,
     ):
         self._model = hf_model
-        self._input = initial_input
-        self._special_token_ids = special_token_ids
+        self._input_ids = initial_input["input_ids"]
+        self._special_token_ids = torch.tensor(
+            special_token_ids, device=hf_model.device
+        )
         self._sequence = sequence
-        self._logits = hf_model(**initial_input).logits[0, -1]
+        self._logits = hf_model(input_ids=self._input_ids).logits[0, -1]
         self._probs_dirty = True
-        self._sorted_tok_ids_dirty = True
+        self._prob_tok_indices_dirty = True
 
     @staticmethod
     def _append_tensor(tensor: torch.Tensor, value: Any) -> torch.Tensor:
         tail = torch.tensor([[value]], dtype=tensor.dtype, device=tensor.device)
         return torch.cat((tensor, tail), dim=1)
 
-    @classmethod
-    def _append_input_dict(
-        cls, input_dict: Mapping[str, Any], token_id: int
-    ) -> dict[str, Any]:
-        return {
-            "input_ids": cls._append_tensor(input_dict["input_ids"], token_id),
-            "attention_mask": cls._append_tensor(input_dict["attention_mask"], 1),
-        }
-
     def _recompute_probs(self):
         # filter out special tokens
-        filtered_logits = self._logits.cpu().float()
+        filtered_logits = self._logits
         filtered_logits[self._special_token_ids] = float("-inf")
 
-        # sort logits to allow for efficient searching and apply top K
-        # sampling, with a stable sort so tied logits always give one order
+        # sort logits on the model's device and apply top K sampling, with a stable
+        # sort so tokens with equal logits always come in the same order. the rest
+        # of the table is small, so build it on the CPU to avoid copying it back
         sorted_logits, sorted_tok_ids = torch.sort(
             filtered_logits, descending=True, stable=True
         )
-        top_k_tok_ids = sorted_tok_ids[:_TOP_K]
+        top_k_logits = sorted_logits[:_TOP_K].tolist()
+        top_k_tok_ids = sorted_tok_ids[:_TOP_K].tolist()
 
         # filter out tokens that would make the tokenizer parse the text
         # differently than it was generated
-        allowed = torch.tensor([self._sequence.allows(int(t)) for t in top_k_tok_ids])
-        if not allowed.any():
+        allowed = [
+            (tok_id, logit)
+            for tok_id, logit in zip(top_k_tok_ids, top_k_logits, strict=True)
+            if self._sequence.allows(tok_id)
+        ]
+        if not allowed:
             raise ValueError("no token can continue the text")
-        decimal_probs = torch.softmax(sorted_logits[:_TOP_K][allowed], dim=0)
+        self._prob_tok_ids = [tok_id for tok_id, _ in allowed]
+        decimal_probs = torch.softmax(torch.tensor([lg for _, lg in allowed]), dim=0)
 
         # fit probabilities into exactly _TARGET_PROB_ONE integer buckets
         int_weights = torch.round(decimal_probs * 2**40).long()
-        self._probs = torch.cumsum(_allocate(int_weights, _TARGET_PROB_ONE), dim=0)
-        self._prob_tok_ids = top_k_tok_ids[allowed]
+        freqs = _allocate(int_weights, _TARGET_PROB_ONE).tolist()
+        self._probs = list(itertools.accumulate(freqs))
         self._probs_dirty = False
 
-    def _recompute_sorted_tok_ids(self):
+    def _recompute_prob_tok_indices(self):
         if self._probs_dirty:
             self._recompute_probs()
 
-        # sort token IDs for efficient searching when encoding
-        self._sorted_tok_ids, self._sorted_tok_id_indices = torch.sort(
-            self._prob_tok_ids
-        )
-        self._sorted_tok_ids_dirty = False
+        # index token IDs for efficient searching when encoding
+        self._prob_tok_indices = {t: i for i, t in enumerate(self._prob_tok_ids)}
+        self._prob_tok_indices_dirty = False
 
     def can_end(self) -> bool:
         return self._sequence.can_end()
 
     def update(self, token_id: int):
         self._sequence.append(token_id)
-        self._input = self._append_input_dict(self._input, token_id)
-        self._logits = self._model(**self._input).logits[0, -1]
+        self._input_ids = self._append_tensor(self._input_ids, token_id)
+        self._logits = self._model(input_ids=self._input_ids).logits[0, -1]
         self._probs_dirty = True
-        self._sorted_tok_ids_dirty = True
+        self._prob_tok_indices_dirty = True
 
     def get_sym_range(self, token_id: int) -> tuple[int, int]:
         _logger.info(f"querying probability range for token {token_id}")
-        if self._sorted_tok_ids_dirty:
-            self._recompute_sorted_tok_ids()
-        sorted_idx = torch.searchsorted(self._sorted_tok_ids, token_id)
-        if (
-            sorted_idx >= len(self._sorted_tok_ids)
-            or self._sorted_tok_ids[sorted_idx] != token_id
-        ):
+        if self._prob_tok_indices_dirty:
+            self._recompute_prob_tok_indices()
+        idx = self._prob_tok_indices.get(token_id)
+        if idx is None:
             # token_id is not present in tok_ids: this could be because it was
             # eliminated during top-K sampling or truncation, or it's a
             # special token, etc.
@@ -117,9 +114,8 @@ class LLMArithmeticModel:
             # this can happen when the tokenizer tokenizes a string
             # differently than how we encoded it.
             raise ValueError(f"token id {token_id} not permitted at this time")
-        idx = self._sorted_tok_id_indices[sorted_idx]
-        low = int(self._probs[idx - 1].item()) if idx > 0 else 0
-        high = int(self._probs[idx].item())
+        low = self._probs[idx - 1] if idx > 0 else 0
+        high = self._probs[idx]
         _logger.info(f"token id {token_id} has probability range [{low}, {high})")
         return low, high
 
@@ -127,10 +123,10 @@ class LLMArithmeticModel:
         _logger.info(f"querying token and probability range for probability {p}")
         if self._probs_dirty:
             self._recompute_probs()
-        idx = torch.searchsorted(self._probs, p + 1)
-        token_id = int(self._prob_tok_ids[idx].item())
-        low = int(self._probs[idx - 1].item()) if idx > 0 else 0
-        high = int(self._probs[idx].item())
+        idx = bisect.bisect_right(self._probs, p)
+        token_id = self._prob_tok_ids[idx]
+        low = self._probs[idx - 1] if idx > 0 else 0
+        high = self._probs[idx]
         _logger.info(f"token id {token_id} has probability range [{low}, {high})")
         return token_id, low, high
 
