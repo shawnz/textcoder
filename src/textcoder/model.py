@@ -42,7 +42,7 @@ class LLMArithmeticModel:
             special_token_ids, device=hf_model.device
         )
         self._sequence = sequence
-        self._logits = hf_model(input_ids=self._input_ids).logits[0, -1]
+        self._logits = self._run_model()
         self._probs_dirty = True
         self._prob_tok_indices_dirty = True
 
@@ -51,6 +51,11 @@ class LLMArithmeticModel:
         tail = torch.tensor([[value]], dtype=tensor.dtype, device=tensor.device)
         return torch.cat((tensor, tail), dim=1)
 
+    @torch.inference_mode()
+    def _run_model(self) -> torch.Tensor:
+        return self._model(input_ids=self._input_ids).logits[0, -1]
+
+    @torch.inference_mode()
     def _recompute_probs(self):
         # filter out special tokens
         filtered_logits = self._logits
@@ -97,7 +102,7 @@ class LLMArithmeticModel:
     def update(self, token_id: int):
         self._sequence.append(token_id)
         self._input_ids = self._append_tensor(self._input_ids, token_id)
-        self._logits = self._model(input_ids=self._input_ids).logits[0, -1]
+        self._logits = self._run_model()
         self._probs_dirty = True
         self._prob_tok_indices_dirty = True
 
