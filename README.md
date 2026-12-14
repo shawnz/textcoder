@@ -84,3 +84,7 @@ This project wouldn't have been possible without the work of Matt Timmermans and
 - **[Perfectly Secure Steganography Using Minimum Entropy Coupling](https://arxiv.org/pdf/2210.14889)**
 
   This 2023 paper from Christian Schroeder de Witt, Samuel Sokota, J. Zico Kolter, Jakob Foerster, and Martin Strohmeier describes some possible improvements upon this technique. The paper was [discussed on Hacker News here](https://news.ycombinator.com/item?id=36022598). See also the [Quanta article covering this paper](https://www.quantamagazine.org/secret-messages-can-hide-in-ai-generated-media-20230518/) and the [associated Hacker News discussion of that article](https://news.ycombinator.com/item?id=36004980).
+
+- **[STEALTH: Steganographic Text Encoding Agnostic to Low-Level Tensor Hardware](https://arxiv.org/abs/2611.16928)**
+
+  This 2026 paper from William Fleshman proposes a technique for doing steganographic encoding of secret messages using LLMs in such a way as to make the indeterminism of LLMs less of a problem. It can improve the tolerance of logit mismatches between different hardware, but at the cost of being able to encode less data per token.
