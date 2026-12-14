@@ -69,11 +69,15 @@ To help mitigate the impact of hardware differences, consider disabling hardware
 
 This project wouldn't have been possible without the work of Matt Timmermans and his [Bijective Arithmetic Coding algorithm](https://web.archive.org/web/20210901195459/http://www3.sympatico.ca/mt0000/biacode/). The bijective arithmetic coding algorithm is necessary to be able to decompress arbitrary bit streams. Matt Timmermans' code was ported to Python with the assistance of Anthropic's Claude 3.5 Sonnet for inclusion in this project. See [the original ported code here](https://github.com/shawnz/textcoder/blob/8c7c438b6b206aced0a806516b91a0b05bf65230/mtimmerm/biacode/src/python/anthropic/biacode.py).
 
-## Similar Projects
+## Similar Projects and Research
 
-- **Fabrice Bellard's [ts_sms](https://www.bellard.org/ts_sms/) and [ts_zip](https://www.bellard.org/ts_zip/) projects**
+- **[Mimic Functions](https://boileri.nic.funet.fi/pub/crypt/old/mimic/mimic.text)**
 
-  These projects essentially perform the opposite task as this one. In these projects, the arithmetic coder is actually used for compression, as it is designed to be used.
+  This 1990 Tech Report from Peter Wayner is the first to propose this concept of using compression systems in reverse to perform steganography. In the report, Wayner uses Huffman coding, a somewhat less efficient predecessor to arithmetic coding, and instead of LLMs he uses Markov models to provide the statistical model of the stegotext.
+
+- **[Dust: A Censorship-Resistant Internet Transport Protocol](https://github.com/blanu/Dust/blob/master/historical/haskell2014/Dust/README)**
+
+  This 2014 document from Brandon Wiley describes the Dust v2 system, a module that was later integrated into Tor's obfs4proxy, which uses a Huffman coding approach similar to Wayner's in order to steganographically mask internet communications to make them appear as though they were a different protocol.
 
 - **[Neural Linguistic Steganography](https://aclanthology.org/D19-1115.pdf)**
 
@@ -83,7 +87,11 @@ This project wouldn't have been possible without the work of Matt Timmermans and
 
 - **[Perfectly Secure Steganography Using Minimum Entropy Coupling](https://arxiv.org/pdf/2210.14889)**
 
-  This 2023 paper from Christian Schroeder de Witt, Samuel Sokota, J. Zico Kolter, Jakob Foerster, and Martin Strohmeier describes some possible improvements upon this technique. The paper was [discussed on Hacker News here](https://news.ycombinator.com/item?id=36022598). See also the [Quanta article covering this paper](https://www.quantamagazine.org/secret-messages-can-hide-in-ai-generated-media-20230518/) and the [associated Hacker News discussion of that article](https://news.ycombinator.com/item?id=36004980).
+  This 2022 paper from Christian Schroeder de Witt, Samuel Sokota, J. Zico Kolter, Jakob Foerster, and Martin Strohmeier describes some possible improvements upon this technique. The paper was [discussed on Hacker News here](https://news.ycombinator.com/item?id=36022598). See also the [Quanta article covering this paper](https://www.quantamagazine.org/secret-messages-can-hide-in-ai-generated-media-20230518/) and the [associated Hacker News discussion of that article](https://news.ycombinator.com/item?id=36004980).
+
+- **Fabrice Bellard's [ts_sms](https://www.bellard.org/ts_sms/) and [ts_zip](https://www.bellard.org/ts_zip/) projects**
+
+  These projects essentially perform the opposite task as this one. In these projects, the arithmetic coder is actually used for compression, as it is designed to be used.
 
 - **[STEALTH: Steganographic Text Encoding Agnostic to Low-Level Tensor Hardware](https://arxiv.org/abs/2611.16928)**
 
