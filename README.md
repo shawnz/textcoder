@@ -63,7 +63,7 @@ The Llama model used in this project is not guaranteed to provide completely det
 
 Some steps are taken in this project to use deterministic algorithms when possible, but this doesn't guarantee that different platforms will produce the same outputs. For best results, make sure you are decoding messages on the same platform that they were encoded on.
 
-To help mitigate the impact of hardware differences, consider disabling hardware acceleration using the `-a` (`--no-acceleration`) parameter. However, this will greatly decrease performance.
+To help mitigate the impact of hardware differences, consider disabling hardware acceleration using the `-c` (`--cpu`) parameter. However, this will greatly decrease performance.
 
 ## Acknowledgements
 
