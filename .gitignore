@@ -464,3 +464,6 @@ $RECYCLE.BIN/
 
 # Windows shortcuts
 *.lnk
+
+# pytest-benchmark saved results
+.benchmarks/
