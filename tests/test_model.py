@@ -20,7 +20,7 @@ def test_allocate_ties_go_to_earlier_weight():
 
 
 @pytest.mark.parametrize("seed", SEEDS)
-def test_allocate_sums_to_total(seed):
+def test_allocate_sums_to_total(seed: int):
     rng = random.Random(seed)
     weights = torch.tensor([rng.randint(0, 2**40) for _ in range(rng.randint(1, 100))])
     weights[0] = max(int(weights[0]), 1)

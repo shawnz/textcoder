@@ -1,5 +1,5 @@
 from textcoder.foio import FOBitInputStream
-from textcoder.model import LLMArithmeticModel
+from textcoder.model import ArithmeticModel
 
 
 class ArithmeticDecoder:
@@ -18,7 +18,7 @@ class ArithmeticDecoder:
         self.follow_byte = 0
         self.follow_buf = 1
 
-    def decode(self, model: LLMArithmeticModel, can_end: bool = False) -> int:
+    def decode(self, model: ArithmeticModel, can_end: bool = False) -> int:
         # Refill value buffer
         while self.value_shift <= 0:
             self.value <<= 8

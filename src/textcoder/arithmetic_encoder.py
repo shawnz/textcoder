@@ -1,5 +1,5 @@
 from textcoder.foio import FOBitOutputStream
-from textcoder.model import LLMArithmeticModel
+from textcoder.model import ArithmeticModel
 
 
 class ArithmeticEncoder:
@@ -16,7 +16,7 @@ class ArithmeticEncoder:
         self.carry_byte = 0
         self.carry_buf = 0
 
-    def encode(self, model: LLMArithmeticModel, symbol, could_have_ended=False):
+    def encode(self, model: ArithmeticModel, symbol, could_have_ended=False):
         if could_have_ended:
             if self.next_free_end:
                 self.next_free_end += (self.free_end_even + 1) * 2

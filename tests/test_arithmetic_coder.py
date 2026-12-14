@@ -2,18 +2,20 @@ import bisect
 import io
 import itertools
 import random
+from collections.abc import Callable
 
 import pytest
 
 from textcoder.arithmetic_decoder import ArithmeticDecoder
 from textcoder.arithmetic_encoder import ArithmeticEncoder
 from textcoder.foio import FOBitInputStream, FOBitOutputStream
+from textcoder.model import ArithmeticModel
 
 MAX_PROB_ONE = 32768
 SEEDS = range(300)
 
 
-class TableModel:
+class TableModel(ArithmeticModel):
     def __init__(self, freqs: list[int]):
         self._cum = list(itertools.accumulate(freqs, initial=0))
 
@@ -59,7 +61,9 @@ def top_heavy_freqs(rng: random.Random) -> list[int]:
 
 
 class TableSteps:
-    def __init__(self, rng: random.Random, make_freqs):
+    def __init__(
+        self, rng: random.Random, make_freqs: Callable[[random.Random], list[int]]
+    ):
         self._rng = rng
         self._make_freqs = make_freqs
         self._models: list[TableModel] = []
@@ -70,7 +74,7 @@ class TableSteps:
         return self._models[step]
 
 
-def encode(steps, symbols: list[int]) -> bytes:
+def encode(steps: TableSteps | list[TableModel], symbols: list[int]) -> bytes:
     with io.BytesIO() as output_stream:
         outbits = FOBitOutputStream(output_stream)
         encoder = ArithmeticEncoder(outbits)
@@ -81,7 +85,7 @@ def encode(steps, symbols: list[int]) -> bytes:
         return output_stream.getvalue()
 
 
-def decode(steps, data: bytes) -> list[int]:
+def decode(steps: TableSteps | list[TableModel], data: bytes) -> list[int]:
     decoder = ArithmeticDecoder(FOBitInputStream(io.BytesIO(data)))
     symbols = []
     while (symbol := decoder.decode(steps[len(symbols)], True)) >= 0:
@@ -89,7 +93,7 @@ def decode(steps, data: bytes) -> list[int]:
     return symbols
 
 
-def random_symbols(rng: random.Random, steps) -> list[int]:
+def random_symbols(rng: random.Random, steps: TableSteps) -> list[int]:
     symbols = []
     for step in range(rng.randint(0, 40)):
         model = steps[step]
@@ -107,7 +111,9 @@ def random_symbols(rng: random.Random, steps) -> list[int]:
 
 @pytest.mark.parametrize("make_freqs", [random_freqs, top_heavy_freqs])
 @pytest.mark.parametrize("seed", SEEDS)
-def test_bytes_to_symbols_to_bytes(seed, make_freqs):
+def test_bytes_to_symbols_to_bytes(
+    seed: int, make_freqs: Callable[[random.Random], list[int]]
+):
     rng = random.Random(seed)
     steps = TableSteps(rng, make_freqs)
     data = rng.randbytes(rng.randint(0, 32))
@@ -116,7 +122,9 @@ def test_bytes_to_symbols_to_bytes(seed, make_freqs):
 
 @pytest.mark.parametrize("make_freqs", [random_freqs, top_heavy_freqs])
 @pytest.mark.parametrize("seed", SEEDS)
-def test_symbols_to_bytes_to_symbols(seed, make_freqs):
+def test_symbols_to_bytes_to_symbols(
+    seed: int, make_freqs: Callable[[random.Random], list[int]]
+):
     rng = random.Random(seed)
     steps = TableSteps(rng, make_freqs)
     symbols = random_symbols(rng, steps)

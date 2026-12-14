@@ -1,6 +1,7 @@
 import bisect
 import itertools
 import logging
+from abc import ABC, abstractmethod
 from collections.abc import Mapping
 from typing import Any
 
@@ -28,7 +29,21 @@ def _allocate(weights: torch.Tensor, total: int) -> torch.Tensor:
     return freqs
 
 
-class LLMArithmeticModel:
+class ArithmeticModel(ABC):
+    """A probability table over symbols, as integer frequencies that sum to
+    prob_one."""
+
+    @abstractmethod
+    def prob_one(self) -> int: ...
+
+    @abstractmethod
+    def get_sym_range(self, symbol: int, /) -> tuple[int, int]: ...
+
+    @abstractmethod
+    def get_symbol(self, p: int, /) -> tuple[int, int, int]: ...
+
+
+class LLMArithmeticModel(ArithmeticModel):
     def __init__(
         self,
         hf_model: transformers.PreTrainedModel,
