@@ -52,23 +52,24 @@ class LLMArithmeticModel(ArithmeticModel):
         sequence: CanonicalSequence,
     ):
         self._model = hf_model
-        self._input_ids = initial_input["input_ids"]
+        self._cache = None
         self._special_token_ids = torch.tensor(
             special_token_ids, device=hf_model.device
         )
         self._sequence = sequence
-        self._logits = self._run_model()
+        self._logits = self._run_model(initial_input["input_ids"])
         self._probs_dirty = True
         self._prob_tok_indices_dirty = True
 
-    @staticmethod
-    def _append_tensor(tensor: torch.Tensor, value: Any) -> torch.Tensor:
-        tail = torch.tensor([[value]], dtype=tensor.dtype, device=tensor.device)
-        return torch.cat((tensor, tail), dim=1)
-
     @torch.inference_mode()
-    def _run_model(self) -> torch.Tensor:
-        return self._model(input_ids=self._input_ids).logits[0, -1]
+    def _run_model(self, input_ids: torch.Tensor) -> torch.Tensor:
+        """Takes the input IDs that follow the cached ones and returns the
+        logits for the next token."""
+        output = self._model(
+            input_ids=input_ids, cache=self._cache, use_cache=True, logits_to_keep=1
+        )
+        self._cache = output.cache
+        return output.logits[0, -1]
 
     @torch.inference_mode()
     def _recompute_probs(self):
@@ -116,8 +117,8 @@ class LLMArithmeticModel(ArithmeticModel):
 
     def update(self, token_id: int):
         self._sequence.append(token_id)
-        self._input_ids = self._append_tensor(self._input_ids, token_id)
-        self._logits = self._run_model()
+        input_ids = torch.tensor([[token_id]], device=self._model.device)
+        self._logits = self._run_model(input_ids)
         self._probs_dirty = True
         self._prob_tok_indices_dirty = True
 
